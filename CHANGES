@@ -1,3 +1,40 @@
+Release 2.0.0 (December 2026)
+-----------------------------
+* Rewritten in Rust. Clients and servers remain compatible with version 1.1.
+* Replaced the command-line option `-p` with the `HANS_PASSPHRASE` environment
+  variable and `--passphrase-file` for specifying the passphrase.
+* Disabled server mode on systems other than Linux, as it never worked on
+  those systems.
+* The command-line option `-s` now requires a network address ending in `.0`.
+* Hans now always runs in the foreground, so `-f` has no effect.
+* Switched from a TAP driver to Wintun on Windows.
+* The command-line option `-d` now selects the utun device on macOS, where
+  the option was previously ignored.
+* On FreeBSD and OpenBSD, the client now uses the first free TUN device
+  instead of creating a new one on every start.
+* On Windows, the command-line option `-m` now refuses values below 609,
+  since Windows requires a tunnel MTU of at least 576.
+* Shortened the client's keep-alive interval from 60 to 10 seconds.
+* Increased the server's timeout for silent clients from 2 to 4 minutes.
+* Added checksum validation for incoming ICMP packets, dropping those with
+  an invalid checksum.
+* Fixed an issue where the server lost packets destined for a client when it
+  had more packets to send than echo requests from the client to reply to.
+* The server no longer logs a warning for every packet it drops.
+* Changed packet handling to process multiple pending packets from the network
+  and from the TUN device whenever packets arrive, instead of one from each.
+  This reduces CPU usage and improves performance on Windows and OpenBSD.
+* Increased the ICMP socket's receive buffer, so that fewer packets are
+  dropped during bursts. This improves performance on all systems except
+  OpenBSD, with the greatest improvement on macOS, where downstream traffic
+  is several times faster.
+* The server now retains up to 1000 of a client's echo requests for later
+  replies, rather than only as many as the client keeps outstanding, unless
+  the ICMP echo identifier or sequence number changes. This makes downstream
+  traffic to polling clients several times faster.
+* Added a long form for each command-line option.
+* Changed the license from the GPL to the MIT license.
+
 Release 1.1 (November 2022)
 ---------------------------
 * Switch to utun devices on macOS (thanks to unkernet)
