@@ -1,0 +1,4 @@
+edition = "2024"
+group_imports = "One"
+imports_granularity = "Module"
+wrap_comments = true

@@ -1,0 +1,199 @@
+# To release version 2.0.0, or pre-release 2.0.0-rc.1:
+#
+# 1. Set `version = "2.0.0"` (or "2.0.0-rc.1") in Cargo.toml and run
+#    `cargo check` to update Cargo.lock.
+# 2. Give the top section of CHANGES the heading "Release 2.0.0 (Month Year)",
+#    also for a pre-release.
+# 3. Open a pull request with these changes and merge it once its checks pass.
+# 4. Tag main and push the tag:
+#    `git tag v2.0.0-rc.1 && git push origin v2.0.0-rc.1`.
+# 5. This workflow then creates a draft release, a pre-release if the tag has
+#    a suffix. Check it on GitHub and publish it.
+#
+# If the tag doesn't match Cargo.toml and CHANGES, nothing is created.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # rustfmt.toml uses options that only nightly rustfmt supports.
+      - run: rustup toolchain install nightly --profile minimal --component rustfmt
+      - run: cargo +nightly fmt --check
+      - run: rustup update stable && rustup component add clippy
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo doc --locked --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  linux:
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.arch }}-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: rustup update stable && rustup target add "$TARGET"
+      - run: cargo test --locked --target "$TARGET"
+      - run: cargo build --release --locked --target "$TARGET"
+      # Names the archive and its folder after version and target, such as
+      # hans-2.0.0-x86_64-unknown-linux-musl.
+      - run: echo "ARCHIVE=hans-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)-$TARGET" >> "$GITHUB_ENV"
+      - run: |
+          mkdir "$ARCHIVE"
+          cp "target/$TARGET/release/hans" LICENSE README.md CHANGES "$ARCHIVE"/
+          tar -czf "$ARCHIVE.tar.gz" "$ARCHIVE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}.tar.gz
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: cargo test --locked
+      - run: rustup component add clippy && cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --release --locked --target aarch64-apple-darwin
+      - run: cargo build --release --locked --target x86_64-apple-darwin
+      - run: >-
+          lipo -create -output hans
+          target/aarch64-apple-darwin/release/hans
+          target/x86_64-apple-darwin/release/hans
+      - run: echo "ARCHIVE=hans-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)-universal-apple-darwin" >> "$GITHUB_ENV"
+      - run: |
+          mkdir "$ARCHIVE"
+          cp hans LICENSE README.md CHANGES "$ARCHIVE"/
+          tar -czf "$ARCHIVE.tar.gz" "$ARCHIVE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}.tar.gz
+
+  windows:
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-2025
+            wintun: amd64
+          - arch: aarch64
+            runner: windows-11-arm
+            wintun: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.arch }}-pc-windows-msvc
+      # Links the C runtime statically, since a fresh Windows may lack the
+      # Visual C++ runtime.
+      RUSTFLAGS: -C target-feature=+crt-static
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup target add "$TARGET"
+      - run: cargo test --locked --target "$TARGET"
+      - run: >-
+          rustup component add clippy &&
+          cargo clippy --locked --all-targets --target "$TARGET" -- -D warnings
+      - run: cargo build --release --locked --target "$TARGET"
+      - run: echo "ARCHIVE=hans-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)-$TARGET" >> "$GITHUB_ENV"
+      # hans.exe loads wintun.dll from its own folder, so the archive carries
+      # the official build for its architecture, with Wintun's licence.
+      - run: |
+          curl -fsSLO https://www.wintun.net/builds/wintun-0.14.1.zip
+          echo "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51  wintun-0.14.1.zip" | sha256sum -c
+          # Windows's own tar reads zip files, unlike Git Bash's tar, and the
+          # ARM runner has no unzip.
+          /c/Windows/System32/tar.exe -xf wintun-0.14.1.zip
+          mkdir "$ARCHIVE"
+          cp "target/$TARGET/release/hans.exe" "$ARCHIVE"/
+          cp "wintun/bin/${{ matrix.wintun }}/wintun.dll" "$ARCHIVE"/
+          cp wintun/LICENSE.txt "$ARCHIVE"/wintun-LICENSE.txt
+          cp LICENSE README.md CHANGES "$ARCHIVE"/
+      - run: Compress-Archive -Path $env:ARCHIVE -DestinationPath "$env:ARCHIVE.zip"
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}.zip
+
+  release:
+    needs: [check, linux, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: archives
+          merge-multiple: true
+      - run: cd archives && sha256sum hans-*.tar.gz hans-*.zip > SHA256SUMS && cat SHA256SUMS
+      # The release notes are the newest section of CHANGES, without its
+      # heading and underline.
+      - run: |
+          awk 'NR > 2 && /^Release / { exit } NR > 2' source/CHANGES > notes.md
+          head -n 1 source/CHANGES
+          cat notes.md
+          test -s notes.md
+      # Refuses a tag that doesn't match Cargo.toml's version and the newest
+      # section of CHANGES. A tag with a suffix, such as v2.0.0-rc.1, becomes a
+      # pre-release of 2.0.0. The release is created as a draft, to be
+      # published by hand.
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -qx "version = \"$version\"" source/Cargo.toml
+          head -n 1 source/CHANGES | grep -q "^Release ${version%%-*} "
+          prerelease=
+          [ "$version" = "${version%%-*}" ] || prerelease=--prerelease
+          # A draft left by an earlier attempt for this tag is replaced.
+          if [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft --jq .isDraft 2> /dev/null)" = true ]; then
+            gh release delete "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --draft $prerelease \
+            archives/hans-*.tar.gz archives/hans-*.zip archives/SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # The one check that the ruleset for main requires. It fails unless all other
+  # jobs passed.
+  ci-ok:
+    needs: [check, linux, macos, windows, release]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - if: >-
+          contains(needs.*.result, 'failure') ||
+          contains(needs.*.result, 'cancelled') ||
+          contains(needs.*.result, 'skipped')
+        run: exit 1

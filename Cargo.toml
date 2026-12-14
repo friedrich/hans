@@ -1,0 +1,33 @@
+[package]
+name = "hans"
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.88"
+description = "IP over ICMP"
+license = "MIT"
+repository = "https://github.com/friedrich/hans"
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.7", features = ["derive", "wrap_help"] }
+getrandom = "0.4.3"
+log = "0.4.35"
+rustix = { version = "1.1.6", features = ["net", "event"] }
+sha1 = "0.11.0"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+strip = true

@@ -1,7 +1,0 @@
-Features that would be welcome as contributions:
-
-- SCRAM authentication
-- IPv6 support
-- Site-to-site support
-- Multiple clients behind same NAT (https://github.com/friedrich/hans/issues/9)
-- Password via environment variable (e.g. HANS_PASSWORD)
