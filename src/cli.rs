@@ -38,6 +38,7 @@ const SERVER_OPTIONS: &str = "Server options";
 /// the file given with --passphrase-file. Exactly one of them has to be set.
 #[derive(Parser)]
 #[command(
+    name = "hans",
     version,
     max_term_width = 80,
     group(ArgGroup::new("mode").required(true).args(["client", "server"]))

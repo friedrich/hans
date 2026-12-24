@@ -1,11 +1,37 @@
 [package]
-name = "hans"
+name = "hans-tunnel"
 version = "2.0.0"
 edition = "2024"
 rust-version = "1.88"
 description = "IP over ICMP"
 license = "MIT"
 repository = "https://github.com/friedrich/hans"
+homepage = "https://code.gerade.org/hans/"
+keywords = ["icmp", "tunnel", "ping", "tun"]
+categories = ["command-line-utilities", "network-programming"]
+include = ["/src", "/CHANGES", "/LICENSE", "/README.md"]
+
+[[bin]]
+name = "hans"
+path = "src/main.rs"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/hans-{ version }-{ target }.tar.gz"
+pkg-fmt = "tgz"
+bin-dir = "hans-{ version }-{ target }/{ bin }{ binary-ext }"
+
+# Linux releases are built for musl only, which also runs on glibc systems.
+[package.metadata.binstall.overrides.'cfg(target_os = "linux")']
+pkg-url = "{ repo }/releases/download/v{ version }/hans-{ version }-{ target-arch }-unknown-linux-musl.tar.gz"
+bin-dir = "hans-{ version }-{ target-arch }-unknown-linux-musl/{ bin }"
+
+[package.metadata.binstall.overrides.'cfg(target_os = "macos")']
+pkg-url = "{ repo }/releases/download/v{ version }/hans-{ version }-universal-apple-darwin.tar.gz"
+bin-dir = "hans-{ version }-universal-apple-darwin/{ bin }"
+
+[package.metadata.binstall.overrides.'cfg(target_os = "windows")']
+pkg-url = "{ repo }/releases/download/v{ version }/hans-{ version }-{ target }.zip"
+pkg-fmt = "zip"
 
 [dependencies]
 anyhow = "1.0.105"

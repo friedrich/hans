@@ -183,7 +183,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "hans"
+name = "hans-tunnel"
 version = "2.0.0"
 dependencies = [
  "anyhow",
