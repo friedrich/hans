@@ -29,7 +29,7 @@ To build Hans yourself, install Rust with [rustup](https://rustup.rs) or your
 system's package manager. Then build and install Hans with:
 
 ```sh
-cargo install --git https://github.com/friedrich/hans
+cargo install hans-tunnel
 ```
 
 On Windows, a self-built `hans.exe` requires a copy of `wintun.dll` from
