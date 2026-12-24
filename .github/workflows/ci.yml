@@ -157,9 +157,11 @@ jobs:
           merge-multiple: true
       - run: cd archives && sha256sum hans-*.tar.gz hans-*.zip > SHA256SUMS && cat SHA256SUMS
       # The release notes are the newest section of CHANGES, without its
-      # heading and underline.
+      # heading, underline and trailing empty lines.
       - run: |
-          awk 'NR > 2 && /^Release / { exit } NR > 2' source/CHANGES > notes.md
+          awk 'NR > 2 && /^Release / { exit }
+            NR > 2 && /^$/ { empty++; next }
+            NR > 2 { while (empty) { print ""; empty-- } print }' source/CHANGES > notes.md
           head -n 1 source/CHANGES
           cat notes.md
           test -s notes.md
