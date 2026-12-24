@@ -17,16 +17,6 @@ and Windows as a client.
 - Supports up to 253 clients on one server.
 - Assigns tunnel addresses automatically.
 
-Hans does not encrypt or authenticate tunnel packets, so anyone on the network
-path can read them and inject their own. The login uses a SHA-1 challenge.
-Traffic that is already encrypted, such as HTTPS or SSH traffic, remains
-protected.
-
-The server tells clients apart by their IP address. Two clients on the same
-machine, or on machines behind the same NAT, must not connect to the same server
-at the same time. Hans reports no error in that case, but the connections
-interfere with each other.
-
 ## Install
 
 Download the archive for your system from the
@@ -144,6 +134,18 @@ uploads on connections with a longer round trip. To raise it, add
 `net.link.ifqmaxlen=1000` to `/boot/loader.conf` and reboot.
 
 `hans --help` lists all options.
+
+## Limitations
+
+Hans does not encrypt or authenticate tunnel packets, so anyone on the network
+path can read them and inject their own. The login uses a SHA-1 challenge.
+Traffic that is already encrypted, such as HTTPS or SSH traffic, remains
+protected.
+
+The server tells clients apart by their IP address. Two clients on the same
+machine, or on machines behind the same NAT, must not connect to the same server
+at the same time. Hans reports no error in that case, but the connections
+interfere with each other.
 
 ## Upgrading from version 1.1
 
