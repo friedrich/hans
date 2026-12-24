@@ -22,6 +22,11 @@ path can read them and inject their own. The login uses a SHA-1 challenge.
 Traffic that is already encrypted, such as HTTPS or SSH traffic, remains
 protected.
 
+The server tells clients apart by their IP address. Two clients on the same
+machine, or on machines behind the same NAT, must not connect to the same server
+at the same time. Hans reports no error in that case, but the connections
+interfere with each other.
+
 ## Install
 
 Download the archive for your system from the
